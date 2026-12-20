@@ -1,5 +1,6 @@
 """Exercise the live scripts with intercepted requests and in-memory TLS only."""
 import contextlib
+from datetime import datetime, timedelta, timezone
 import io
 import json
 from pathlib import Path
@@ -11,12 +12,40 @@ from unittest.mock import Mock, patch
 import urllib.error
 import urllib.parse
 
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = {
     "run_complete_live_request.py": 1,
     "verify_confirmed_bbs_suite.py": 10,
 }
-FIXTURE = json.loads((ROOT / "tests/fixtures/tls.json").read_text())
+
+def tls_fixture():
+    root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Offline test CA")])
+    now = datetime.now(timezone.utc)
+
+    def certificate(subject, key, ca, hostname=None):
+        builder = (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
+                   .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                   .not_valid_before(now - timedelta(days=1))
+                   .not_valid_after(now + timedelta(days=1))
+                   .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True))
+        if hostname:
+            builder = (builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(hostname)]), False)
+                       .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False))
+        return builder.sign(root_key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode()
+
+    fixture = {"ca": certificate(issuer, root_key, True), "key": server_key}
+    for field, hostname in (("cert", "api.xiaoheihe.cn"),
+                            ("wrong_host_cert", "offline.invalid")):
+        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hostname)])
+        fixture[field] = certificate(subject, server_key, False, hostname)
+    return fixture
 
 
 def handshake(client_context, server_context, hostname):
@@ -41,14 +70,21 @@ def handshake(client_context, server_context, hostname):
 
 
 class RemoteTLS(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fixture = tls_fixture()
+
     def exercise(self, script, trusted, wrong_hostname):
         observations = []
         local_requests = []
         process = Mock()
         with tempfile.TemporaryDirectory() as directory:
             cert_path = Path(directory) / "server.pem"
-            cert = FIXTURE["wrong_host_cert" if wrong_hostname else "cert"]
-            cert_path.write_text(cert + FIXTURE["key"])
+            cert = self.fixture["wrong_host_cert" if wrong_hostname else "cert"]
+            key = self.fixture["key"].private_bytes(serialization.Encoding.PEM,
+                                                    serialization.PrivateFormat.PKCS8,
+                                                    serialization.NoEncryption()).decode()
+            cert_path.write_text(cert + key)
             server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             server.load_cert_chain(cert_path)
 
@@ -69,7 +105,7 @@ class RemoteTLS(unittest.TestCase):
                 self.assertTrue("YOUR_TEST_PKEY" in request.get_header("Cookie", ""))
                 self.assertIsNotNone(context)
                 if trusted:
-                    context.load_verify_locations(cadata=FIXTURE["ca"])
+                    context.load_verify_locations(cadata=self.fixture["ca"])
                 try:
                     handshake(context, server, url.hostname)
                 except ssl.SSLCertVerificationError as error:
