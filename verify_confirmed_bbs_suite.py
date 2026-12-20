@@ -19,8 +19,6 @@ proc = subprocess.Popen(
 time.sleep(3)
 
 ctx = ssl.create_default_context()
-ctx.check_hostname = False
-ctx.verify_mode = ssl.CERT_NONE
 
 test_suite = [
     {
