@@ -143,9 +143,9 @@ Content-Type: application/json; charset=utf-8
 # 语法: java -jar xiaoheihe-signer.jar [path] [timestamp]
 java -jar xiaoheihe-signer.jar "/bbs/app/feeds/news" 1790643100
 ```
-**输出示例**：
+**固定输入示例**：`hkey` 按仓库 `fold_matrix_basis.py` 的完整矩阵与 `BASE_BIAS`，使用 README 中的 LSB-first 算法离线重算。规范化路径为 `/bbs/app/feeds/news/`，时间戳为 `1790643100`。`nonce` 与 `_rnd` 为示意值，不是本次离线验证的 Native 输出。
 ```json
-{"path":"/bbs/app/feeds/news/","_time":"1790643100","nonce":"3oCpwCioQCL3CXRW4SIKai3abwXba6Ci","hkey":"4C411BFF","_rnd":"14:559ED92E"}
+{"path":"/bbs/app/feeds/news/","_time":"1790643100","nonce":"3oCpwCioQCL3CXRW4SIKai3abwXba6Ci","hkey":"B21EE788","_rnd":"14:559ED92E"}
 ```
 
 #### 2. 本地 HTTP 微服务模式
@@ -157,7 +157,7 @@ java -jar xiaoheihe-signer.jar --server 8088
 ```bash
 curl "http://127.0.0.1:8088/sign?path=/bbs/app/feeds/news"
 ```
-**响应 JSON**：
+**响应结构示例**：以下固定时间戳 `1790643778` 的 `hkey` 同样可按 README 代码离线重算；`nonce` 与 `_rnd` 为示意值。此结构示例不代表本次进行了服务或实网请求验证。
 ```json
 {
   "code": 0,
@@ -165,7 +165,7 @@ curl "http://127.0.0.1:8088/sign?path=/bbs/app/feeds/news"
     "path": "/bbs/app/feeds/news/",
     "_time": "1790643778",
     "nonce": "PKiqDL3bYWIJ5cbba4bxcLPwLawdPYqv",
-    "hkey": "632FABFF",
+    "hkey": "F35AB420",
     "_rnd": "14:72CF66E7"
   }
 }
