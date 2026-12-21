@@ -63,8 +63,6 @@ try:
     print("    URL:", api_url)
     
     ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
     
     http_req = urllib.request.Request(
         api_url,

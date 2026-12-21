@@ -75,18 +75,17 @@ $$HKey = \left( \bigoplus_{i=0}^{511} Digest[i] \cdot \mathbf{M}[i] \right) \opl
 
 ### 3. 纯代数 Python 算法实现
 
-根据上述数学模型，无需加载任何 Native 库即可纳秒级复现 `hkey` 计算：
+根据上述数学模型，无需加载任何 Native 库即可离线复现 `hkey` 计算。基向量与偏置以仓库中的 [`fold_matrix_basis.py`](fold_matrix_basis.py) 为唯一数据来源。摘要按字节顺序遍历，每个字节按最低位到最高位折叠，即 `M[8 * byte_index + shift]`。
 
 ```python
 import hashlib
+from fold_matrix_basis import MATRIX_BASIS, BASE_BIAS
 
-# 示例：已提取出的前 8 项基向量（完整 512 项矩阵通过单比特基向量测试提取）
+# 前 8 项仅作展示；计算时使用导入的完整 512 项 MATRIX_BASIS
 SAMPLE_BASIS = [
-    0x5462D68C, 0xA8C5AD18, 0x518B5A30, 0xA316B460,
-    0x462D68C0, 0x8C5AD180, 0x18B5A300, 0x316B4600,
-    # ... 其余 504 项基向量保持同构
+    0x1ABB673E, 0x3576CE7C, 0x6AED9CF8, 0xD5DB39F0,
+    0xBAFF18A1, 0x64B75A03, 0xC96EB406, 0x8394034D,
 ]
-BASE_BIAS = 0xB2FD95C6
 
 def fold_sha512_digest(digest: bytes, basis_matrix: list[int], bias: int = BASE_BIAS) -> int:
     """
@@ -99,8 +98,6 @@ def fold_sha512_digest(digest: bytes, basis_matrix: list[int], bias: int = BASE_
             if (byte >> shift) & 1:
                 result ^= basis_matrix[bit_index]
             bit_index += 1
-            if bit_index >= len(basis_matrix):
-                break
     return result & 0xFFFFFFFF
 
 def calculate_hkey(path: str, timestamp: int, basis: list[int]) -> str:
@@ -110,7 +107,12 @@ def calculate_hkey(path: str, timestamp: int, basis: list[int]) -> str:
     digest = hashlib.sha512(message).digest()
     hkey_int = fold_sha512_digest(digest, basis)
     return f"{hkey_int:08X}"
+
+print(calculate_hkey('/bbs/app/feeds/news', 1790643100, MATRIX_BASIS))  # B21EE788
+print(calculate_hkey('/bbs/app/feeds/news', 1790643778, MATRIX_BASIS))  # F35AB420
 ```
+
+在仓库根目录执行以上代码即可重算固定示例，无需账号、联网或 Native 工件。这里仅重算 `hkey`；`nonce` 与 `_rnd` 不由公开矩阵产生。
 
 ---
 
