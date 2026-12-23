@@ -26,6 +26,24 @@
 
 ---
 
+## 离线验证
+
+使用 Python 3.12，在仓库根目录安装 [`requirements-test.txt`](requirements-test.txt) 中的测试依赖 `cryptography`，然后运行现有单元测试：
+
+```bash
+python -m pip install -r requirements-test.txt
+python -B -m unittest discover -s tests -v
+```
+
+- [`tests/test_documented_matrix.py`](tests/test_documented_matrix.py) 校验 README 示例与完整矩阵、偏置的一致性，验证按最低位到最高位折叠，并重算审计报告中的固定 `hkey`。
+- [`tests/test_tls_requests.py`](tests/test_tls_requests.py) 使用合成证书与内存 TLS 握手，验证拒绝不受信任的证书和主机名不匹配的证书，接受受信任且主机名匹配的证书。测试通过 mock 拦截脚本的请求与进程创建，并禁止 socket 连接。
+
+安装依赖可以联网，测试过程不需要账号、真实 Cookie 或外部业务 API。测试不会启动 Java 服务或执行仓库缺失的 JAR，也不会运行在线签名流程。测试通过仅证明上述离线矩阵与 TLS 行为，不代表实时平台或 API 接受请求。JAR 与在线脚本仍需单独的人工验证，不纳入 CI。
+
+[`Offline tests`](.github/workflows/offline-tests.yml) 在 `push` 和 `pull_request` 时使用 Python 3.12 执行相同命令。
+
+---
+
 ## 一、 签名体系架构概述
 
 客户端在 HTTP 请求中依赖 Native 层（`libglesv3_1.so`）动态生成的**签名四元组**执行强制验签：
